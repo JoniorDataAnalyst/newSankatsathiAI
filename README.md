@@ -98,13 +98,7 @@ npm test
 
 ---
 
-## 📸 Screenshots (Desktop & Mobile)
 
-| Desktop Command Center (`1440×900`) | Mobile Crisis SitRep (`375×812`) |
-| :---: | :---: |
-| ![Desktop Triage Studio](docs/screenshots/desktop-triage.png) | ![Mobile Situation Report](docs/screenshots/mobile-sitrep.png) |
-
----
 
 ## 🔌 API Endpoints
 
