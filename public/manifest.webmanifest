@@ -1,0 +1,9 @@
+{
+  "name": "SankatSetu AI — Crisis-to-Action Bridge",
+  "short_name": "SankatSetu AI",
+  "description": "Multimodal Gemini crisis triage, OpenStreetMap facility radar, bilingual action planner, and verified emergency helpline bridge.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B1324",
+  "theme_color": "#0B1324"
+}
