@@ -17,11 +17,12 @@ import {
   Upload,
 } from 'lucide-react';
 import { CrisisBridgeGraphic, MiniSignalWave, RadarBeaconGraphic } from './MotionGraphics';
+import { URGENCY_THEME } from '../utils/urgencyTheme';
 
 const CAPABILITIES = [
   {
     icon: Camera,
-    accent: 'bg-blue-50 text-blue-600 border-blue-200',
+    accent: 'bg-blue-50 text-blue-700 border-blue-200',
     title: 'Multimodal Smart Intake',
     title_hi: 'टेक्स्ट, आवाज़ और फ़ोटो इनपुट',
     desc: 'Accepts messy Hindi, Hinglish, or English text, live voice notes or audio files, Ctrl+V screenshots, and up to 4 photos (25 MB/file auto-optimized).',
@@ -29,7 +30,7 @@ const CAPABILITIES = [
   },
   {
     icon: Sparkles,
-    accent: 'bg-indigo-50 text-indigo-600 border-indigo-200',
+    accent: 'bg-indigo-50 text-indigo-700 border-indigo-200',
     title: 'Multi-Source Evidence Fusion',
     title_hi: 'साक्ष्य संकलन और विरोधाभास जाँच',
     desc: 'Fuses scattered witness texts, voice notes & follow-up photos into one corroborated timeline and flags conflicting claims automatically.',
@@ -45,7 +46,7 @@ const CAPABILITIES = [
   },
   {
     icon: ClipboardList,
-    accent: 'bg-amber-50 text-amber-700 border-amber-200',
+    accent: 'bg-amber-50 text-amber-800 border-amber-200',
     title: 'Facts vs. AI Risk & Action Plan',
     title_hi: 'तथ्य बनाम अनुमान व चरणबद्ध योजना',
     desc: 'Separates confirmed facts from unverified risks, builds phase-ordered checklists, and provides 1-tap Hindi/English voice guidance.',
@@ -127,17 +128,16 @@ export default function DashboardOverview({
         variants={itemVariants}
         className="relative overflow-hidden rounded-3xl border border-slate-800 bg-gradient-to-br from-[#0B1324] via-[#101C36] to-[#0F2438] p-5 text-white shadow-xl sm:p-8"
       >
-        {/* Ambient radial accents + spinning radar beacon */}
-        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-teal-500/15 blur-3xl" />
-        <div className="pointer-events-none absolute right-6 top-6 opacity-40">
+        <div className="pointer-events-none absolute -right-20 -top-20 h-64 w-64 rounded-full bg-blue-500/20 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-teal-500/15 blur-3xl" aria-hidden="true" />
+        <div className="pointer-events-none absolute right-6 top-6 opacity-40" aria-hidden="true">
           <RadarBeaconGraphic size={110} />
         </div>
 
         <div className="relative z-10 grid items-center gap-8 lg:grid-cols-12">
           <div className="min-w-0 space-y-4 lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-400/30 bg-blue-500/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-200">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" aria-hidden="true" />
               {uiLang === 'hi'
                 ? 'स्वागत है • संकटसेतु AI कमांड डैशबोर्ड'
                 : 'Welcome • Gemini-Powered Civic Crisis Command Center'}
@@ -149,14 +149,14 @@ export default function DashboardOverview({
                 : 'Turn Messy Crisis Reports into Clear, Verified Action.'}
             </h1>
 
-            <p className="max-w-2xl text-xs leading-relaxed text-slate-300 sm:text-sm">
+            <p className="max-w-2xl text-xs leading-relaxed text-slate-200 sm:text-sm">
               {uiLang === 'hi'
                 ? 'संकटसेतु AI बाढ़, सड़क दुर्घटना, मेडिकल इमरजेंसी, लापता व्यक्ति और राशन संकट के दौरान बिखरे टेक्स्ट, वॉइस नोट्स और फ़ोटो को समझकर गंभीरता स्कोर, चरणबद्ध सुरक्षा योजना और सत्यापित हेल्पलाइन प्रदान करता है।'
                 : 'During floods, road accidents, medical emergencies, missing persons, or supply shortages, critical details arrive scattered across voice notes, photos, and messages. SankatSetu AI acts as a smart bridge between people in distress and verified help.'}
             </p>
 
             {uiLang === 'both' && (
-              <p className="text-xs font-medium text-blue-200/90">
+              <p className="text-xs font-medium text-blue-200">
                 बाढ़, दुर्घटना या किसी भी संकट में टेक्स्ट, आवाज़ और फ़ोटो से तुरंत सहायता योजना और सत्यापित हेल्पलाइन पाएं।
               </p>
             )}
@@ -167,11 +167,11 @@ export default function DashboardOverview({
                 whileTap={{ scale: 0.97 }}
                 type="button"
                 onClick={onStartTriage}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-gradient-to-r from-blue-500 to-indigo-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-blue-900/40 transition hover:brightness-110"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-extrabold text-white shadow-lg shadow-blue-900/40 transition hover:brightness-110"
               >
-                <Sparkles className="h-4 w-4" />
+                <Sparkles className="h-4 w-4" aria-hidden="true" />
                 {uiLang === 'hi' ? 'ट्रायाज स्टूडियो खोलें' : 'Open Triage Studio'}
-                <ArrowRight className="h-4 w-4" />
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </motion.button>
 
               <motion.button
@@ -179,33 +179,32 @@ export default function DashboardOverview({
                 whileTap={{ scale: 0.97 }}
                 type="button"
                 onClick={onOpenDirectory}
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20 sm:text-sm"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 py-2.5 text-xs font-bold text-white backdrop-blur-sm transition hover:bg-white/20 sm:text-sm"
               >
-                <PhoneCall className="h-4 w-4 text-teal-300" />
+                <PhoneCall className="h-4 w-4 text-teal-300" aria-hidden="true" />
                 {uiLang === 'hi' ? 'सत्यापित हेल्पलाइन देखें' : 'Browse Verified Helplines'}
               </motion.button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-[11px] font-medium text-slate-300">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-2 text-[11px] font-medium text-slate-200">
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" aria-hidden="true" />
                 No Visitor API Key Needed
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <Mic className="h-3.5 w-3.5 text-rose-400" />
+                <Mic className="h-3.5 w-3.5 text-rose-400" aria-hidden="true" />
                 Hindi + English + Hinglish
                 <MiniSignalWave color="#FB7185" />
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <FileText className="h-3.5 w-3.5 text-blue-300" />
+                <FileText className="h-3.5 w-3.5 text-blue-300" aria-hidden="true" />
                 25 MB Multimodal Uploads
               </span>
             </div>
           </div>
 
-          {/* Embedded animated pipeline card */}
           <div className="min-w-0 rounded-2xl border border-white/15 bg-white/95 p-4 text-slate-900 shadow-lg lg:col-span-5">
-            <p className="mb-1 text-center text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+            <p className="mb-1 text-center text-[10px] font-extrabold uppercase tracking-wider text-slate-600">
               Live AI Pipeline Architecture
             </p>
             <CrisisBridgeGraphic uiLang={uiLang} />
@@ -213,7 +212,7 @@ export default function DashboardOverview({
         </div>
       </motion.section>
 
-      {/* 2. Capabilities Bento Grid ("What This Website Can Do") */}
+      {/* 2. Capabilities Bento Grid */}
       <motion.section variants={itemVariants} className="space-y-3">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
@@ -240,13 +239,13 @@ export default function DashboardOverview({
               >
                 <div>
                   <div className={`inline-flex h-10 w-10 items-center justify-center rounded-xl border ${cap.accent}`}>
-                    <Icon className="h-5 w-5" />
+                    <Icon className="h-5 w-5" aria-hidden="true" />
                   </div>
                   <h3 className="mt-3.5 text-sm font-extrabold text-slate-900">
                     {uiLang === 'hi' ? cap.title_hi : cap.title}
                   </h3>
                   {uiLang === 'both' && (
-                    <p className="mt-0.5 text-xs font-semibold text-slate-500">{cap.title_hi}</p>
+                    <p className="mt-0.5 text-xs font-semibold text-slate-600">{cap.title_hi}</p>
                   )}
                   <p className="mt-2 text-xs leading-relaxed text-slate-600">
                     {uiLang === 'hi' ? cap.desc_hi : cap.desc}
@@ -258,7 +257,7 @@ export default function DashboardOverview({
         </div>
       </motion.section>
 
-      {/* 3. How It Works (3-Step Flow) */}
+      {/* 3. How It Works */}
       <motion.section
         variants={itemVariants}
         className="rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-sm sm:p-6"
@@ -283,9 +282,10 @@ export default function DashboardOverview({
               >
                 {idx < WORKFLOW_STEPS.length - 1 && (
                   <svg
-                    className="pointer-events-none absolute -right-5 top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 text-blue-500 md:block"
+                    className="pointer-events-none absolute -right-5 top-1/2 z-10 hidden h-6 w-6 -translate-y-1/2 text-blue-600 md:block"
                     viewBox="0 0 24 24"
                     fill="none"
+                    aria-hidden="true"
                   >
                     <motion.path
                       d="M4 12 H19 M14 7 L19 12 L14 17"
@@ -306,7 +306,7 @@ export default function DashboardOverview({
                     animate={{ y: [0, -2, 0] }}
                     transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut', delay: idx * 0.3 }}
                   >
-                    <Icon className="h-5 w-5 text-blue-600" />
+                    <Icon className="h-5 w-5 text-blue-600" aria-hidden="true" />
                   </motion.div>
                 </div>
                 <h3 className="mt-3 text-sm font-bold text-slate-900">
@@ -323,14 +323,13 @@ export default function DashboardOverview({
 
       {/* 4. Quick Launch Scenarios & Recent Reports */}
       <motion.section variants={itemVariants} className="grid gap-5 lg:grid-cols-12">
-        {/* Sample Scenarios Quick Launcher */}
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-sm lg:col-span-7">
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="text-base font-extrabold text-slate-900">
                 {uiLang === 'hi' ? 'लाइव उदाहरण आज़माएं (1-Click Launch)' : 'Try Real-World Scenarios in 1 Click'}
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-600">
                 {uiLang === 'hi'
                   ? 'किसी भी उदाहरण को चुनकर सीधे ट्रायाज स्टूडियो में चलाएं।'
                   : 'Select a real-world emergency preset to open and analyze it in Triage Studio.'}
@@ -358,20 +357,19 @@ export default function DashboardOverview({
                   <p className="mt-1 line-clamp-2 text-[11px] text-slate-600">{sc.text}</p>
                 </div>
                 <span className="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-blue-700">
-                  Launch in Studio <ArrowRight className="h-3 w-3" />
+                  Launch in Studio <ArrowRight className="h-3 w-3" aria-hidden="true" />
                 </span>
               </motion.button>
             ))}
           </div>
         </div>
 
-        {/* Recent Incidents Feed */}
         <div className="min-w-0 rounded-2xl border border-slate-200 bg-white/95 p-5 shadow-sm lg:col-span-5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-extrabold text-slate-900">
               {uiLang === 'hi' ? 'हाल ही की रिपोर्ट्स' : 'Recent Triaged Cases'}
             </h2>
-            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-600">
+            <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-bold text-slate-700">
               {reports.length} Total
             </span>
           </div>
@@ -381,7 +379,7 @@ export default function DashboardOverview({
               <p className="text-xs font-semibold text-slate-700">
                 {uiLang === 'hi' ? 'अभी तक कोई लाइव केस दर्ज नहीं हुआ है' : 'No live reports triaged yet'}
               </p>
-              <p className="mt-1 text-[11px] text-slate-500">
+              <p className="mt-1 text-[11px] text-slate-600">
                 Click any scenario on the left or open Triage Studio to analyze your first report.
               </p>
             </div>
@@ -389,12 +387,7 @@ export default function DashboardOverview({
             <div className="mt-3 space-y-2.5">
               {reports.slice(0, 3).map((rep) => {
                 const a = rep.analysis || {};
-                const badgeCls =
-                  a.urgency_level === 'CRITICAL'
-                    ? 'bg-rose-100 text-rose-800'
-                    : a.urgency_level === 'HIGH'
-                    ? 'bg-amber-100 text-amber-800'
-                    : 'bg-blue-100 text-blue-800';
+                const badgeCls = (URGENCY_THEME[a.urgency_level] || URGENCY_THEME.MEDIUM).badge;
                 return (
                   <motion.button
                     key={rep.id}
@@ -405,20 +398,20 @@ export default function DashboardOverview({
                   >
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
-                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${badgeCls}`}>
+                        <span className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ring-1 ${badgeCls}`}>
                           {a.urgency_level} • {a.urgency_score}
                         </span>
-                        <span className="font-mono-tech text-[10px] text-slate-500">{rep.id}</span>
+                        <span className="font-mono-tech text-[10px] text-slate-600">{rep.id}</span>
                       </div>
                       <p className="mt-1 truncate text-xs font-bold text-slate-900">
                         {uiLang === 'hi' ? a.incident_title_hi || a.incident_title : a.incident_title}
                       </p>
-                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-slate-500">
-                        <Clock className="h-3 w-3" />
+                      <span className="mt-1 inline-flex items-center gap-1 text-[10px] text-slate-600">
+                        <Clock className="h-3 w-3" aria-hidden="true" />
                         {new Date(rep.createdAt).toLocaleString()}
                       </span>
                     </div>
-                    <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-400" />
+                    <ArrowRight className="mt-1 h-4 w-4 shrink-0 text-slate-600" aria-hidden="true" />
                   </motion.button>
                 );
               })}

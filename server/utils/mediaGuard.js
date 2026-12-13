@@ -1,13 +1,15 @@
 /**
- * Lightweight magic-byte signature validation for uploaded media files
- * so renamed executables or malformed files are rejected cleanly.
+ * Fail-closed magic-byte signature validation for uploaded media files
+ * so renamed executables, scripts, or malformed payloads are rejected cleanly.
  */
 
 export function validateMediaSignature(buffer, mimetype) {
-  if (!Buffer.isBuffer(buffer) || buffer.length < 4) return false;
+  if (!Buffer.isBuffer(buffer) || buffer.length < 4 || typeof mimetype !== 'string') {
+    return false;
+  }
   const b = buffer;
 
-  switch (mimetype) {
+  switch (mimetype.toLowerCase()) {
     case 'image/jpeg':
       return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
     case 'image/png':
@@ -51,6 +53,6 @@ export function validateMediaSignature(buffer, mimetype) {
         b.subarray(0, 4).toString('ascii') === 'ADIF'
       );
     default:
-      return true;
+      return false;
   }
 }

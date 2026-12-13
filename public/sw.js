@@ -1,5 +1,13 @@
-const CACHE_NAME = 'sankatsetu-offline-v1';
-const OFFLINE_CACHE_PATHS = ['/', '/api/resources', '/api/scenarios', '/manifest.webmanifest'];
+const CACHE_NAME = 'sankatsetu-offline-v2';
+const OFFLINE_CACHE_PATHS = [
+  '/',
+  '/api/resources',
+  '/api/scenarios',
+  '/api/demo-preview',
+  '/manifest.webmanifest',
+  '/samples/flooded-school-street.jpg',
+  '/samples/highway-accident-scene.jpg',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -23,12 +31,17 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first with offline cache fallback for verified helplines, scenarios, and shell assets
-  if (url.pathname === '/api/resources' || url.pathname === '/api/scenarios' || !url.pathname.startsWith('/api/')) {
+  // Never cache private workspace reports or shared incident tokens
+  const isCacheableApi =
+    url.pathname === '/api/resources' ||
+    url.pathname === '/api/scenarios' ||
+    url.pathname === '/api/demo-preview';
+
+  if (isCacheableApi || !url.pathname.startsWith('/api/')) {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          if (res.ok) {
+          if (res.ok && res.type === 'basic') {
             const clone = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, clone)).catch(() => {});
           }

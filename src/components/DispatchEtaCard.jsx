@@ -12,10 +12,11 @@ import {
   AlertTriangle,
 } from 'lucide-react';
 import { computeDispatchEstimates } from '../utils/etaEstimator';
+import { safeExternalUrl } from '../utils/safeUrl';
 
 export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiLang }) {
   const [gpsCoords, setGpsCoords] = useState(null);
-  const [gpsStatus, setGpsStatus] = useState('idle'); // 'idle' | 'requesting' | 'granted' | 'denied'
+  const [gpsStatus, setGpsStatus] = useState('idle');
   const [showCadDetails, setShowCadDetails] = useState(false);
 
   const etaData = computeDispatchEstimates(analysis, locationHint, gpsCoords, geoBundle);
@@ -42,19 +43,21 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
   }
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-      {/* Header with Honest Status Badges */}
+    <section
+      aria-label="Estimated Dispatch and Arrival Window"
+      className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="flex items-center gap-1.5 text-sm font-extrabold text-slate-900 sm:text-base">
-              <Clock className="h-4 w-4 text-blue-600" />
+              <Clock className="h-4 w-4 text-blue-600" aria-hidden="true" />
               {uiLang === 'hi'
                 ? 'पुलिस, एम्बुलेंस व रेस्क्यू पहुँचने का अनुमानित समय (ETA)'
                 : 'Estimated Dispatch & Arrival Window (ETA)'}
             </h3>
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
-              <AlertTriangle className="h-3 w-3" />
+              <AlertTriangle className="h-3 w-3" aria-hidden="true" />
               {etaData.isDistanceGrounded
                 ? uiLang === 'hi'
                   ? 'दूरी-आधारित अनुमान (लाइव CAD नहीं)'
@@ -64,14 +67,13 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
                 : 'Planning Estimate Only'}
             </span>
           </div>
-          <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+          <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
             {uiLang === 'hi'
               ? 'यह स्थिति की गंभीरता और सड़क बाधा के आधार पर एक मोटा अंदाज़ा है। लाइव वाहन ट्रैकिंग आधिकारिक 112/ERSS अनुमति (Permission) मिलने पर सक्रिय होगी।'
               : 'Approximate planning window based on urgency & road obstructions. Live unit tracking activates only after official 112/ERSS dispatch API permission.'}
           </p>
         </div>
 
-        {/* Permission Controls */}
         <div className="no-print flex flex-wrap items-center gap-2">
           <motion.button
             whileTap={{ scale: 0.96 }}
@@ -86,14 +88,14 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
           >
             {gpsStatus === 'granted' ? (
               <>
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
                 GPS Route Active
               </>
             ) : gpsStatus === 'requesting' ? (
               'Requesting GPS...'
             ) : (
               <>
-                <Navigation className="h-3.5 w-3.5" />
+                <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
                 {uiLang === 'hi' ? 'GPS अनुमति दें (लाइव ट्रैफ़िक)' : 'Allow GPS (Live Traffic ETA)'}
               </>
             )}
@@ -101,35 +103,42 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
 
           <button
             type="button"
+            aria-expanded={showCadDetails}
+            aria-controls="cad-permission-details"
             onClick={() => setShowCadDetails((v) => !v)}
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
           >
-            <Lock className="h-3.5 w-3.5 text-slate-500" />
+            <Lock className="h-3.5 w-3.5 text-slate-600" aria-hidden="true" />
             <span>{uiLang === 'hi' ? '112 लाइव API: अनुमति लंबित' : '112 CAD API: Locked'}</span>
-            <Info className="h-3 w-3 text-slate-400" />
+            <Info className="h-3 w-3 text-slate-600" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* GPS status notice */}
       {gpsStatus === 'granted' && gpsCoords && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-900">
+        <div
+          role="status"
+          className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-900"
+        >
           <span>
             <strong>Device GPS Locked:</strong>{' '}
-            <code className="font-mono-tech">{gpsCoords.lat}, {gpsCoords.lng}</code> — "Live Traffic Route" buttons below now open real-time Maps driving times.
+            <code className="font-mono-tech">{gpsCoords.lat}, {gpsCoords.lng}</code> — &ldquo;Live Traffic Route&rdquo; buttons below now open real-time Maps driving times.
           </span>
         </div>
       )}
       {gpsStatus === 'denied' && (
-        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+        <div
+          role="status"
+          className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900"
+        >
           Location permission denied or unavailable. Estimates continue using text/photo clues; allow browser GPS anytime for live Maps traffic routing.
         </div>
       )}
 
-      {/* Expandable Official 112 CAD Permission Info */}
       <AnimatePresence>
         {showCadDetails && (
           <motion.div
+            id="cad-permission-details"
             initial={{ opacity: 0, height: 0 }}
             animate={{ opacity: 1, height: 'auto' }}
             exit={{ opacity: 0, height: 0 }}
@@ -137,7 +146,7 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
           >
             <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-950">
               <div className="flex items-start gap-2">
-                <Radio className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                <Radio className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" aria-hidden="true" />
                 <div>
                   <p className="font-bold">
                     {uiLang === 'hi'
@@ -156,10 +165,9 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
         )}
       </AnimatePresence>
 
-      {/* Delay factors notice */}
       {etaData.delayReasons.length > 0 && (
         <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200/80 bg-rose-50/60 px-3 py-2 text-[11px] text-rose-900">
-          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" />
+          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600" aria-hidden="true" />
           <div>
             <strong>{uiLang === 'hi' ? 'अतिरिक्त देरी कारक:' : 'Route Delay Factors Included:'}</strong>{' '}
             {(uiLang === 'hi' ? etaData.delayReasonsHi : etaData.delayReasons).join(' • ')}
@@ -167,7 +175,6 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
         </div>
       )}
 
-      {/* 3 Responder Estimate Cards */}
       <div className="mt-3 grid gap-3 sm:grid-cols-3">
         {etaData.units.map((u) => {
           const ringCls =
@@ -182,6 +189,7 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
               : u.accent === 'amber'
               ? 'bg-amber-500'
               : 'bg-blue-600';
+          const safeMapUrl = safeExternalUrl(u.mapsUrl);
 
           return (
             <div key={u.id} className={`flex flex-col justify-between rounded-xl border p-3.5 ${ringCls}`}>
@@ -190,8 +198,8 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
                   <span className="rounded bg-white/90 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-700 ring-1 ring-slate-200">
                     {u.priority}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-500">
-                    <Lock className="h-2.5 w-2.5" /> Est. Only
+                  <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600">
+                    <Lock className="h-2.5 w-2.5" aria-hidden="true" /> Est. Only
                   </span>
                 </div>
 
@@ -214,7 +222,6 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
                   </p>
                 )}
 
-                {/* Subtle animated estimation range bar */}
                 <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/80 ring-1 ring-slate-200/70">
                   <motion.div
                     initial={{ width: 0 }}
@@ -225,22 +232,24 @@ export default function DispatchEtaCard({ analysis, locationHint, geoBundle, uiL
                 </div>
               </div>
 
-              <a
-                href={u.mapsUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="no-print mt-3 inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg border border-slate-300/80 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition hover:border-blue-400 hover:text-blue-700"
-              >
-                <Navigation className="h-3 w-3" />
-                {gpsStatus === 'granted'
-                  ? uiLang === 'hi'
-                    ? 'लाइव ट्रैफ़िक रूट'
-                    : 'Live Traffic Route'
-                  : uiLang === 'hi'
-                  ? 'Maps रूट जांचें'
-                  : 'Check Maps Route'}
-                <ExternalLink className="h-3 w-3" />
-              </a>
+              {safeMapUrl && (
+                <a
+                  href={safeMapUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="no-print mt-3 inline-flex min-h-[34px] items-center justify-center gap-1.5 rounded-lg border border-slate-300/80 bg-white px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition hover:border-blue-400 hover:text-blue-700"
+                >
+                  <Navigation className="h-3 w-3" aria-hidden="true" />
+                  {gpsStatus === 'granted'
+                    ? uiLang === 'hi'
+                      ? 'लाइव ट्रैफ़िक रूट'
+                      : 'Live Traffic Route'
+                    : uiLang === 'hi'
+                    ? 'Maps रूट जांचें'
+                    : 'Check Maps Route'}
+                  <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                </a>
+              )}
             </div>
           );
         })}

@@ -1,13 +1,31 @@
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import http from 'node:http';
-import { createApp } from '../index.js';
-import { matchVerifiedResources, VERIFIED_RESOURCES } from '../data/verifiedResources.js';
-import { formatReportMarkdown, formatReportPlainText, saveReport, getReportByShareToken, listReports, deleteReport } from '../storage/reportStore.js';
-import { OFFLINE_DEMO_REPORT } from '../data/sampleScenarios.js';
-import { computeDispatchEstimates } from '../../src/utils/etaEstimator.js';
-import { validateMediaSignature } from '../utils/mediaGuard.js';
-import { extractGpsFromText, haversineKm } from '../services/geoService.js';
+import os from 'node:os';
+import path from 'node:path';
+
+const TEST_STORE_FILE = path.join(os.tmpdir(), `sankatsetu-api-test-${process.pid}.json`);
+process.env.REPORTS_STORE_PATH = TEST_STORE_FILE;
+
+const { createApp } = await import('../index.js');
+const { matchVerifiedResources, VERIFIED_RESOURCES } = await import('../data/verifiedResources.js');
+const {
+  formatReportMarkdown,
+  formatReportPlainText,
+  saveReport,
+  getReportByShareToken,
+  listReports,
+  deleteReport,
+} = await import('../storage/reportStore.js');
+const { OFFLINE_DEMO_REPORT } = await import('../data/sampleScenarios.js');
+const { computeDispatchEstimates } = await import('../../src/utils/etaEstimator.js');
+const { validateMediaSignature } = await import('../utils/mediaGuard.js');
+const { extractGpsFromText, haversineKm } = await import('../services/geoService.js');
+
+after(async () => {
+  await fs.unlink(TEST_STORE_FILE).catch(() => {});
+});
 
 function startTestServer() {
   const app = createApp();
@@ -23,15 +41,19 @@ function startTestServer() {
   });
 }
 
-test('GET /api/health returns ok and model metadata', async () => {
+const TEST_WORKSPACE_HEADERS = { 'x-workspace-id': 'ws_test_workspace_01' };
+
+test('GET /api/health returns ok, model metadata, and resource count without leaking keys', async () => {
   const { server, baseUrl } = await startTestServer();
   try {
     const res = await fetch(`${baseUrl}/api/health`);
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.status, 'ok');
-    assert.ok(typeof data.geminiConfigured === 'boolean');
+    assert.equal(typeof data.geminiConfigured, 'boolean');
+    assert.equal(data.verifiedResourcesCount, VERIFIED_RESOURCES.length);
     assert.ok(data.model);
+    assert.equal('GEMINI_API_KEY' in data, false);
   } finally {
     server.close();
   }
@@ -63,6 +85,11 @@ test('GET /api/resources filters by category and search query', async () => {
     const data = await res.json();
     assert.equal(data.resources.length, 1);
     assert.equal(data.resources[0].phone, '1070');
+
+    const emptyRes = await fetch(`${baseUrl}/api/resources?q=zzz_not_real_999`);
+    assert.equal(emptyRes.status, 200);
+    const emptyData = await emptyRes.json();
+    assert.equal(emptyData.resources.length, 0);
   } finally {
     server.close();
   }
@@ -75,6 +102,7 @@ test('POST /api/analyze rejects empty payload with 400', async () => {
     form.append('text', '   ');
     const res = await fetch(`${baseUrl}/api/analyze`, {
       method: 'POST',
+      headers: TEST_WORKSPACE_HEADERS,
       body: form,
     });
     assert.equal(res.status, 400);
@@ -94,6 +122,7 @@ test('POST /api/analyze returns MISSING_API_KEY when no key provided', async () 
     form.append('text', 'Children are stuck near the school, roads are blocked and water levels are rising.');
     const res = await fetch(`${baseUrl}/api/analyze`, {
       method: 'POST',
+      headers: TEST_WORKSPACE_HEADERS,
       body: form,
     });
     assert.equal(res.status, 400);
@@ -110,7 +139,6 @@ test('POST /api/analyze allows >10MB (e.g. 11MB) and rejects >25MB with 413', as
   delete process.env.GEMINI_API_KEY;
   const { server, baseUrl } = await startTestServer();
   try {
-    // 11 MB image with valid JPEG magic bytes should pass Multer (25 MB cap) and reach MISSING_API_KEY check
     const buf11 = new Uint8Array(11 * 1024 * 1024);
     buf11[0] = 0xff;
     buf11[1] = 0xd8;
@@ -118,28 +146,81 @@ test('POST /api/analyze allows >10MB (e.g. 11MB) and rejects >25MB with 413', as
     buf11[3] = 0xe0;
     const form11 = new FormData();
     form11.append('images', new Blob([buf11], { type: 'image/jpeg' }), 'big-phone.jpg');
-    const res11 = await fetch(`${baseUrl}/api/analyze`, { method: 'POST', body: form11 });
+    const res11 = await fetch(`${baseUrl}/api/analyze`, {
+      method: 'POST',
+      headers: TEST_WORKSPACE_HEADERS,
+      body: form11,
+    });
     assert.equal(res11.status, 400);
     const data11 = await res11.json();
     assert.equal(data11.code, 'MISSING_API_KEY');
 
-    // Spoofed signature pretending to be JPEG should be rejected cleanly with 400
     const formBad = new FormData();
     formBad.append('images', new Blob(['NOT_A_JPEG_EXE'], { type: 'image/jpeg' }), 'spoof.jpg');
-    const resBad = await fetch(`${baseUrl}/api/analyze`, { method: 'POST', body: formBad });
+    const resBad = await fetch(`${baseUrl}/api/analyze`, {
+      method: 'POST',
+      headers: TEST_WORKSPACE_HEADERS,
+      body: formBad,
+    });
     assert.equal(resBad.status, 400);
     const dataBad = await resBad.json();
     assert.match(dataBad.error, /Invalid or corrupted image signature/i);
 
-    // 26 MB image should be rejected cleanly with 413
     const form26 = new FormData();
     form26.append('images', new Blob([new Uint8Array(26 * 1024 * 1024)], { type: 'image/jpeg' }), 'huge.jpg');
-    const res26 = await fetch(`${baseUrl}/api/analyze`, { method: 'POST', body: form26 });
+    const res26 = await fetch(`${baseUrl}/api/analyze`, {
+      method: 'POST',
+      headers: TEST_WORKSPACE_HEADERS,
+      body: form26,
+    });
     assert.equal(res26.status, 413);
     const data26 = await res26.json();
     assert.match(data26.error, /25 MB/);
   } finally {
     if (prev !== undefined) process.env.GEMINI_API_KEY = prev;
+    server.close();
+  }
+});
+
+test('PATCH and export endpoints validate inputs and return proper payloads', async () => {
+  const ws = 'ws_patch_export_test01';
+  const headers = { 'x-workspace-id': ws };
+  const id = `API-TEST-${Date.now()}`;
+  await saveReport({
+    ...OFFLINE_DEMO_REPORT,
+    id,
+    workspaceId: ws,
+    shareToken: `tok_${Date.now()}`,
+    isOfflineDemo: false,
+    resourceBundle: matchVerifiedResources(['112_national_emergency'], 'flood', 'School'),
+  });
+
+  const { server, baseUrl } = await startTestServer();
+  try {
+    const badPatch = await fetch(`${baseUrl}/api/reports/${id}`, {
+      method: 'PATCH',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: 'hacked_status' }),
+    });
+    assert.equal(badPatch.status, 400);
+
+    const emptyPatch = await fetch(`${baseUrl}/api/reports/${id}`, {
+      method: 'PATCH',
+      headers: { ...headers, 'Content-Type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(emptyPatch.status, 400);
+
+    const badExport = await fetch(`${baseUrl}/api/reports/${id}/export?format=xml`, { headers });
+    assert.equal(badExport.status, 400);
+
+    const jsonExport = await fetch(`${baseUrl}/api/reports/${id}/export?format=json`, { headers });
+    assert.equal(jsonExport.status, 200);
+    const jsonData = await jsonExport.json();
+    assert.equal(jsonData.id, id);
+    assert.equal('workspaceId' in jsonData, false);
+  } finally {
+    await deleteReport(id, ws).catch(() => {});
     server.close();
   }
 });
@@ -207,18 +288,18 @@ test('Media signature guard, GPS parser, Haversine, and workspace isolation beha
   await saveReport({
     ...OFFLINE_DEMO_REPORT,
     id: testId,
-    workspaceId: 'ws_alpha_test',
+    workspaceId: 'ws_alpha_test_01',
     shareToken: shareTok,
     isOfflineDemo: false,
   });
   try {
-    const alphaList = await listReports('ws_alpha_test');
-    const betaList = await listReports('ws_beta_test');
+    const alphaList = await listReports('ws_alpha_test_01');
+    const betaList = await listReports('ws_beta_test_02');
     assert.ok(alphaList.some((r) => r.id === testId));
     assert.equal(betaList.some((r) => r.id === testId), false);
     const shared = await getReportByShareToken(shareTok);
     assert.equal(shared.id, testId);
   } finally {
-    await deleteReport(testId, 'ws_alpha_test');
+    await deleteReport(testId, 'ws_alpha_test_01');
   }
 });

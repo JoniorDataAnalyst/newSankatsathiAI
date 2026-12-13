@@ -17,8 +17,12 @@ export function UrgencyGaugeRing({ score = 0, level = 'MEDIUM', size = 72 }) {
   const palette = colorMap[level] || colorMap.MEDIUM;
 
   return (
-    <div className="relative inline-flex shrink-0 items-center justify-center" style={{ width: size, height: size }}>
-      <svg width={size} height={size} className="-rotate-90">
+    <div
+      className="relative inline-flex shrink-0 items-center justify-center"
+      style={{ width: size, height: size }}
+      aria-label={`Urgency score ${clamped} out of 100 (${level})`}
+    >
+      <svg width={size} height={size} className="-rotate-90" aria-hidden="true">
         <circle
           cx={size / 2}
           cy={size / 2}
@@ -45,7 +49,7 @@ export function UrgencyGaugeRing({ score = 0, level = 'MEDIUM', size = 72 }) {
         <span className={`font-mono-tech text-sm font-extrabold leading-none ${palette.text}`}>
           {clamped}
         </span>
-        <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-400">
+        <span className="mt-0.5 text-[9px] font-bold uppercase tracking-wider text-slate-600">
           /100
         </span>
       </div>
@@ -110,21 +114,20 @@ export function RadarBeaconGraphic({ size = 120 }) {
 
 export function CrisisBridgeGraphic({ uiLang }) {
   const inputs = [
-    { icon: FileText, label: uiLang === 'hi' ? 'टेक्स्ट / SMS' : 'Text / SMS', color: 'text-blue-600 bg-blue-50 border-blue-200' },
-    { icon: Mic, label: uiLang === 'hi' ? 'वॉइस नोट' : 'Voice (HI/EN)', color: 'text-rose-600 bg-rose-50 border-rose-200' },
-    { icon: ImageIcon, label: uiLang === 'hi' ? 'फ़ोटो / स्नैप' : 'Scene Photo', color: 'text-amber-600 bg-amber-50 border-amber-200' },
+    { icon: FileText, label: uiLang === 'hi' ? 'टेक्स्ट / SMS' : 'Text / SMS', color: 'text-blue-700 bg-blue-50 border-blue-200' },
+    { icon: Mic, label: uiLang === 'hi' ? 'वॉइस नोट' : 'Voice (HI/EN)', color: 'text-rose-700 bg-rose-50 border-rose-200' },
+    { icon: ImageIcon, label: uiLang === 'hi' ? 'फ़ोटो / स्नैप' : 'Scene Photo', color: 'text-amber-700 bg-amber-50 border-amber-200' },
   ];
 
   const outputs = [
-    { icon: ShieldCheck, label: uiLang === 'hi' ? 'तथ्य बनाम रिस्क' : 'Fact vs Risk', color: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
-    { icon: CheckCircle2, label: uiLang === 'hi' ? 'कार्ययोजना' : 'Action Plan', color: 'text-indigo-700 bg-indigo-50 border-indigo-200' },
-    { icon: PhoneCall, label: uiLang === 'hi' ? '112 हेल्पलाइन' : '112 Helplines', color: 'text-teal-700 bg-teal-50 border-teal-200' },
+    { icon: ShieldCheck, label: uiLang === 'hi' ? 'तथ्य बनाम रिस्क' : 'Fact vs Risk', color: 'text-emerald-800 bg-emerald-50 border-emerald-200' },
+    { icon: CheckCircle2, label: uiLang === 'hi' ? 'कार्ययोजना' : 'Action Plan', color: 'text-indigo-800 bg-indigo-50 border-indigo-200' },
+    { icon: PhoneCall, label: uiLang === 'hi' ? '112 हेल्पलाइन' : '112 Helplines', color: 'text-teal-800 bg-teal-50 border-teal-200' },
   ];
 
   return (
     <div className="relative mx-auto w-full max-w-xl py-2">
       <div className="grid grid-cols-1 items-center gap-3 sm:grid-cols-3">
-        {/* Left: Raw Chaos Inputs with pulsing entry */}
         <div className="space-y-2">
           {inputs.map((item, idx) => {
             const Icon = item.icon;
@@ -138,27 +141,27 @@ export function CrisisBridgeGraphic({ uiLang }) {
                 className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-bold shadow-2xs ${item.color}`}
               >
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
+                  <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span className="whitespace-nowrap">{item.label}</span>
                 </span>
                 <motion.span
                   animate={{ opacity: [0.3, 1, 0.3], scale: [0.85, 1.15, 0.85] }}
                   transition={{ duration: 1.8, repeat: Infinity, delay: idx * 0.4 }}
                   className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+                  aria-hidden="true"
                 />
               </motion.div>
             );
           })}
         </div>
 
-        {/* Center: Animated Gemini Radar + Curved Flowing Signal Packets */}
         <div className="relative flex flex-col items-center justify-center py-2">
           <svg
             className="pointer-events-none absolute inset-0 hidden h-full w-full sm:block"
             viewBox="0 0 220 140"
             fill="none"
+            aria-hidden="true"
           >
-            {/* Curved input & output signal paths */}
             <motion.path
               d="M 4 28 C 48 28, 56 70, 90 70"
               stroke="#60A5FA"
@@ -207,7 +210,6 @@ export function CrisisBridgeGraphic({ uiLang }) {
               animate={{ strokeDashoffset: [20, 0] }}
               transition={{ duration: 1.2, repeat: Infinity, ease: 'linear' }}
             />
-            {/* Traveling glowing data packet */}
             <motion.circle
               r="3.5"
               fill="#2563EB"
@@ -236,7 +238,7 @@ export function CrisisBridgeGraphic({ uiLang }) {
               whileHover={{ scale: 1.08 }}
               className="relative z-10 flex h-14 w-14 flex-col items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white shadow-lg shadow-blue-600/30"
             >
-              <Sparkles className="h-5 w-5" />
+              <Sparkles className="h-5 w-5" aria-hidden="true" />
               <span className="mt-0.5 text-[9px] font-extrabold tracking-wider">GEMINI</span>
             </motion.div>
           </div>
@@ -245,7 +247,6 @@ export function CrisisBridgeGraphic({ uiLang }) {
           </span>
         </div>
 
-        {/* Right: Structured Solutions */}
         <div className="space-y-2">
           {outputs.map((item, idx) => {
             const Icon = item.icon;
@@ -258,7 +259,7 @@ export function CrisisBridgeGraphic({ uiLang }) {
                 whileHover={{ x: -3 }}
                 className={`flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-[11px] font-bold shadow-2xs ${item.color}`}
               >
-                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span className="whitespace-nowrap">{item.label}</span>
               </motion.div>
             );
@@ -290,14 +291,16 @@ export function LiveAnalysisPipeline({ uiLang }) {
     <motion.section
       initial={{ opacity: 0, scale: 0.98 }}
       animate={{ opacity: 1, scale: 1 }}
+      role="status"
+      aria-live="polite"
       className="relative overflow-hidden rounded-2xl border border-blue-200 bg-white p-6 shadow-md sm:p-8"
     >
-      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 overflow-hidden bg-blue-100">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 overflow-hidden bg-blue-100" aria-hidden="true">
         <div className="animate-shimmer h-full w-1/2 bg-gradient-to-r from-transparent via-blue-600 to-transparent" />
       </div>
 
       <div className="flex flex-col items-center text-center">
-        <div className="relative flex h-20 w-20 items-center justify-center">
+        <div className="relative flex h-20 w-20 items-center justify-center" aria-hidden="true">
           <motion.div
             animate={{ scale: [1, 1.35], opacity: [0.6, 0] }}
             transition={{ duration: 1.4, repeat: Infinity, ease: 'easeOut' }}
@@ -313,10 +316,10 @@ export function LiveAnalysisPipeline({ uiLang }) {
           </div>
         </div>
 
-        <h3 className="mt-4 text-base font-extrabold text-slate-900 sm:text-lg">
+        <h2 className="mt-4 text-base font-extrabold text-slate-900 sm:text-lg">
           {uiLang === 'hi' ? 'Gemini AI स्थिति का विश्लेषण कर रहा है...' : 'Gemini AI is Triaging Multimodal Evidence...'}
-        </h3>
-        <p className="mt-1 text-xs text-slate-500">
+        </h2>
+        <p className="mt-1 text-xs text-slate-600">
           {uiLang === 'hi'
             ? 'तथ्य, जोखिम, चरणबद्ध योजना और सत्यापित हेल्पलाइन तैयार हो रही हैं।'
             : 'Extracting verified facts, classifying urgency, and matching official emergency resources.'}
@@ -338,7 +341,7 @@ export function LiveAnalysisPipeline({ uiLang }) {
                   ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900'
                   : active
                   ? 'border-blue-300 bg-blue-50 text-blue-950 shadow-xs'
-                  : 'border-slate-200 bg-slate-50/60 text-slate-400'
+                  : 'border-slate-200 bg-slate-50/60 text-slate-600'
               }`}
             >
               <span
@@ -347,14 +350,14 @@ export function LiveAnalysisPipeline({ uiLang }) {
                     ? 'bg-emerald-600 text-white'
                     : active
                     ? 'bg-blue-600 text-white'
-                    : 'bg-slate-200 text-slate-500'
+                    : 'bg-slate-200 text-slate-700'
                 }`}
               >
                 {done ? '✓' : idx + 1}
               </span>
               <span className="flex-1">{uiLang === 'hi' ? stage.label_hi : stage.label}</span>
               {active && (
-                <span className="h-2 w-2 animate-ping rounded-full bg-blue-600" />
+                <span className="h-2 w-2 animate-ping rounded-full bg-blue-600" aria-hidden="true" />
               )}
             </motion.div>
           );

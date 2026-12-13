@@ -29,6 +29,7 @@ export const UI_COPY = {
     analyzeBtn: 'Analyze with Gemini AI',
     analyzingBtn: 'Analyzing Multimodal Evidence...',
     previewDemoBtn: 'Preview Offline Sample Walkthrough',
+    resetFormBtn: 'Reset',
     emptyTitle: 'Ready to Triage Unstructured Reports',
     emptyDesc:
       'Enter an emergency message, record a Hindi/English voice note, or attach a scene photo on the left. Gemini AI will classify urgency, verify what is fact vs inference, build a step-by-step action plan, and connect verified emergency numbers.',
@@ -80,6 +81,7 @@ export const UI_COPY = {
     analyzeBtn: 'Gemini AI से विश्लेषण करें',
     analyzingBtn: 'Gemini द्वारा विश्लेषण हो रहा है...',
     previewDemoBtn: 'ऑफ़लाइन सैंपल डेमो देखें',
+    resetFormBtn: 'रीसेट',
     emptyTitle: 'आपातकालीन विश्लेषण के लिए तैयार',
     emptyDesc:
       'बाएँ पैनल में टेक्स्ट, हिंदी/अंग्रेज़ी वॉइस रिकॉर्डिंग या घटना की फ़ोटो जोड़ें। Gemini AI गंभीरता की पहचान करेगा, तथ्यों व अनुमानों को अलग करेगा और सत्यापित हेल्पलाइन प्रदान करेगा।',
@@ -111,7 +113,6 @@ export function t(lang, key) {
 export function pickBi(lang, enText, hiText) {
   if (lang === 'hi') return hiText || enText;
   if (lang === 'en') return enText || hiText;
-  // 'both'
   if (enText && hiText && enText !== hiText) {
     return { en: enText, hi: hiText };
   }

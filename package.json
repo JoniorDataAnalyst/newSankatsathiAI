@@ -3,12 +3,16 @@
   "version": "1.0.0",
   "description": "SankatSetu AI — Gemini-powered multimodal crisis triage, action planning, verified helpline connection, and bilingual (Hindi/English) situation reporting.",
   "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "dev": "concurrently -k -n API,WEB -c cyan,green \"node --watch server/index.js\" \"vite --host\"",
     "dev:server": "node --watch server/index.js",
     "dev:client": "vite --host",
     "build": "vite build",
     "start": "node server/index.js",
+    "lint": "eslint .",
     "test": "node --test server/tests/*.test.js"
   },
   "dependencies": {
@@ -16,18 +20,24 @@
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
+    "helmet": "^9.0.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.475.0",
     "motion": "^15.0.2",
-    "multer": "^2.0.0",
+    "multer": "^2.5.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "zod": "^3.24.2"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.0",
     "@tailwindcss/vite": "^4.0.9",
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
+    "eslint": "^9.39.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
     "tailwindcss": "^4.0.9",
     "vite": "^6.2.0"
   }

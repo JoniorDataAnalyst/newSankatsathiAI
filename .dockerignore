@@ -1,0 +1,11 @@
+node_modules
+dist
+.git
+.env
+.env.*
+!.env.example
+server/data/reports.json
+server/data/*.tmp
+docs/screenshots
+coverage
+*.log

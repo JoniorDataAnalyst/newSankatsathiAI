@@ -1,9 +1,25 @@
 /**
  * Real-world geospatial resolver using OpenStreetMap Nominatim + Overpass API.
- * Strictly zero fabricated coordinates or fake facilities.
+ * Strictly zero fabricated coordinates or fake facilities, with bounded TTL caching.
  */
 
 const VAGUE_CLUE_PATTERNS = /^(near school|school|blocked.*road|low-lying.*|main road|unknown|na|none)$/i;
+const GEO_CACHE = new Map();
+const GEO_CACHE_TTL_MS = 10 * 60 * 1000;
+const GEO_CACHE_MAX_ENTRIES = 100;
+
+export function clearGeoCache() {
+  GEO_CACHE.clear();
+}
+
+export function isValidCoordinatePair(lat, lon) {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lon) &&
+    Math.abs(lat) <= 90 &&
+    Math.abs(lon) <= 180
+  );
+}
 
 export function haversineKm(lat1, lon1, lat2, lon2) {
   const toRad = (deg) => (deg * Math.PI) / 180;
@@ -22,18 +38,18 @@ export function extractGpsFromText(text = '') {
   if (!match) return null;
   const lat = Number(match[1]);
   const lon = Number(match[2]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+  if (!isValidCoordinatePair(lat, lon)) {
     return null;
   }
   return { lat, lon, displayName: `GPS (${lat.toFixed(5)}, ${lon.toFixed(5)})`, source: 'gps' };
 }
 
-export async function geocodeLocation(locationHint = '', locationClues = []) {
+export async function geocodeLocation(locationHint = '', locationClues = [], fetchImpl = fetch) {
   const directGps = extractGpsFromText(locationHint);
   if (directGps) return directGps;
 
   const candidates = [locationHint, ...(locationClues || [])]
-    .map((s) => String(s || '').trim())
+    .map((s) => String(s || '').trim().slice(0, 180))
     .filter((s) => s.length >= 3 && !VAGUE_CLUE_PATTERNS.test(s));
 
   if (!candidates.length) return null;
@@ -41,7 +57,7 @@ export async function geocodeLocation(locationHint = '', locationClues = []) {
   for (const query of candidates.slice(0, 2)) {
     try {
       const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`;
-      const res = await fetch(url, {
+      const res = await fetchImpl(url, {
         headers: { 'User-Agent': 'SankatSetuAI/1.0 (Crisis-Response-Prototype)' },
         signal: AbortSignal.timeout(4500),
       });
@@ -51,7 +67,7 @@ export async function geocodeLocation(locationHint = '', locationClues = []) {
         const top = items[0];
         const lat = Number(top.lat);
         const lon = Number(top.lon);
-        if (Number.isFinite(lat) && Number.isFinite(lon)) {
+        if (isValidCoordinatePair(lat, lon)) {
           return {
             lat,
             lon,
@@ -78,18 +94,25 @@ function classifyOsmTag(tags = {}) {
   return null;
 }
 
-export async function findNearbyOsmFacilities(lat, lon, radiusMeters = 12000) {
+export async function findNearbyOsmFacilities(lat, lon, radiusMeters = 12000, fetchImpl = fetch) {
+  const safeLat = Number(lat);
+  const safeLon = Number(lon);
+  const safeRadius = Math.max(500, Math.min(25000, Math.round(Number(radiusMeters) || 12000)));
+  if (!isValidCoordinatePair(safeLat, safeLon)) {
+    return { status: 'invalid_coordinates', facilities: [], nearestByType: {} };
+  }
+
   const query = `
 [out:json][timeout:6];
 (
-  node["amenity"~"^(hospital|clinic|police|fire_station|community_centre|shelter)$"](around:${radiusMeters},${lat},${lon});
-  way["amenity"~"^(hospital|clinic|police|fire_station|community_centre|shelter)$"](around:${radiusMeters},${lat},${lon});
+  node["amenity"~"^(hospital|clinic|police|fire_station|community_centre|shelter)$"](around:${safeRadius},${safeLat},${safeLon});
+  way["amenity"~"^(hospital|clinic|police|fire_station|community_centre|shelter)$"](around:${safeRadius},${safeLat},${safeLon});
 );
 out center 40;
 `.trim();
 
   try {
-    const res = await fetch('https://overpass-api.de/api/interpreter', {
+    const res = await fetchImpl('https://overpass-api.de/api/interpreter', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
@@ -108,16 +131,16 @@ out center 40;
     for (const el of elements) {
       const type = classifyOsmTag(el.tags);
       if (!type) continue;
-      const elLat = el.lat ?? el.center?.lat;
-      const elLon = el.lon ?? el.center?.lon;
-      if (!Number.isFinite(elLat) || !Number.isFinite(elLon)) continue;
+      const elLat = Number(el.lat ?? el.center?.lat);
+      const elLon = Number(el.lon ?? el.center?.lon);
+      if (!isValidCoordinatePair(elLat, elLon)) continue;
 
       const name = el.tags?.name || el.tags?.['name:en'] || el.tags?.['name:hi'] || `${type.toUpperCase()} Facility`;
       const dedupeKey = `${type}:${name.toLowerCase()}`;
       if (seenNames.has(dedupeKey)) continue;
       seenNames.add(dedupeKey);
 
-      const distanceKm = haversineKm(lat, lon, elLat, elLon);
+      const distanceKm = haversineKm(safeLat, safeLon, elLat, elLon);
       facilities.push({
         id: `${el.type}-${el.id}`,
         type,
@@ -127,7 +150,7 @@ out center 40;
         distanceKm,
         phone: el.tags?.phone || el.tags?.['contact:phone'] || null,
         address: el.tags?.['addr:full'] || el.tags?.['addr:street'] || null,
-        directionsUrl: `https://www.google.com/maps/dir/?api=1&origin=${lat},${lon}&destination=${elLat},${elLon}&travelmode=driving`,
+        directionsUrl: `https://www.google.com/maps/dir/?api=1&origin=${safeLat},${safeLon}&destination=${elLat},${elLon}&travelmode=driving`,
       });
     }
 
@@ -150,9 +173,15 @@ out center 40;
   }
 }
 
-async function findNearbyNominatimFallback(lat, lon, radiusKm = 20) {
-  const delta = radiusKm / 111; // approx degrees
-  const viewbox = `${(lon - delta).toFixed(4)},${(lat + delta).toFixed(4)},${(lon + delta).toFixed(4)},${(lat - delta).toFixed(4)}`;
+async function findNearbyNominatimFallback(lat, lon, radiusKm = 20, fetchImpl = fetch) {
+  const safeLat = Number(lat);
+  const safeLon = Number(lon);
+  if (!isValidCoordinatePair(safeLat, safeLon)) {
+    return { status: 'invalid_coordinates', facilities: [], nearestByType: {} };
+  }
+
+  const delta = radiusKm / 111;
+  const viewbox = `${(safeLon - delta).toFixed(4)},${(safeLat + delta).toFixed(4)},${(safeLon + delta).toFixed(4)},${(safeLat - delta).toFixed(4)}`;
   const queries = [
     { type: 'hospital', term: 'hospital' },
     { type: 'police', term: 'police station' },
@@ -166,7 +195,7 @@ async function findNearbyNominatimFallback(lat, lon, radiusKm = 20) {
     queries.map(async ({ type, term }) => {
       try {
         const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=4&bounded=1&viewbox=${viewbox}&q=${encodeURIComponent(term)}`;
-        const res = await fetch(url, {
+        const res = await fetchImpl(url, {
           headers: { 'User-Agent': 'SankatSetuAI/1.0 (Crisis-Response-Prototype)' },
           signal: AbortSignal.timeout(4500),
         });
@@ -176,7 +205,7 @@ async function findNearbyNominatimFallback(lat, lon, radiusKm = 20) {
         for (const item of items) {
           const elLat = Number(item.lat);
           const elLon = Number(item.lon);
-          if (!Number.isFinite(elLat) || !Number.isFinite(elLon)) continue;
+          if (!isValidCoordinatePair(elLat, elLon)) continue;
           const name = String(item.display_name || term).split(',')[0].trim();
           const key = `${type}:${name.toLowerCase()}`;
           if (seen.has(key)) continue;
@@ -187,10 +216,10 @@ async function findNearbyNominatimFallback(lat, lon, radiusKm = 20) {
             name,
             lat: elLat,
             lon: elLon,
-            distanceKm: haversineKm(lat, lon, elLat, elLon),
+            distanceKm: haversineKm(safeLat, safeLon, elLat, elLon),
             phone: null,
             address: item.display_name || null,
-            directionsUrl: `https://www.google.com/maps/dir/?api=1&origin=${lat},${lon}&destination=${elLat},${elLon}&travelmode=driving`,
+            directionsUrl: `https://www.google.com/maps/dir/?api=1&origin=${safeLat},${safeLon}&destination=${elLat},${elLon}&travelmode=driving`,
           });
         }
       } catch {
@@ -212,8 +241,18 @@ async function findNearbyNominatimFallback(lat, lon, radiusKm = 20) {
   };
 }
 
-export async function resolveCrisisGeoContext(locationHint = '', locationClues = []) {
-  const center = await geocodeLocation(locationHint, locationClues);
+export async function resolveCrisisGeoContext(locationHint = '', locationClues = [], fetchImpl = fetch) {
+  const cacheKey = `${String(locationHint).trim().toLowerCase()}|${(locationClues || [])
+    .slice(0, 3)
+    .map((c) => String(c).trim().toLowerCase())
+    .join('|')}`;
+  const now = Date.now();
+  const cached = GEO_CACHE.get(cacheKey);
+  if (cached && now < cached.expiresAt) {
+    return cached.value;
+  }
+
+  const center = await geocodeLocation(locationHint, locationClues, fetchImpl);
   if (!center) {
     return {
       status: 'location_ambiguous',
@@ -224,11 +263,11 @@ export async function resolveCrisisGeoContext(locationHint = '', locationClues =
     };
   }
 
-  let nearby = await findNearbyOsmFacilities(center.lat, center.lon);
+  let nearby = await findNearbyOsmFacilities(center.lat, center.lon, 12000, fetchImpl);
   if (nearby.facilities.length === 0) {
-    nearby = await findNearbyNominatimFallback(center.lat, center.lon, 25);
+    nearby = await findNearbyNominatimFallback(center.lat, center.lon, 25, fetchImpl);
   }
-  return {
+  const result = {
     status: nearby.status,
     center,
     facilities: nearby.facilities,
@@ -238,4 +277,11 @@ export async function resolveCrisisGeoContext(locationHint = '', locationClues =
         ? `Mapped ${nearby.facilities.length} real OpenStreetMap emergency facilities nearby.`
         : 'Location mapped; nearby OpenStreetMap facility records are sparse or temporarily unavailable.',
   };
+
+  if (GEO_CACHE.size >= GEO_CACHE_MAX_ENTRIES) {
+    const oldestKey = GEO_CACHE.keys().next().value;
+    if (oldestKey !== undefined) GEO_CACHE.delete(oldestKey);
+  }
+  GEO_CACHE.set(cacheKey, { value: result, expiresAt: now + GEO_CACHE_TTL_MS });
+  return result;
 }

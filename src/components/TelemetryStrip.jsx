@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { Activity, ShieldAlert, CheckSquare, Radio } from 'lucide-react';
+import { URGENCY_THEME } from '../utils/urgencyTheme';
 
 export default function TelemetryStrip({ reports = [], currentReport, health, uiLang, onSelectActiveTab }) {
   const activeCount = reports.filter((r) => (r.status || 'active') === 'active').length;
@@ -15,16 +16,8 @@ export default function TelemetryStrip({ reports = [], currentReport, health, ui
   const totalSteps = steps.length;
   const completionPct = totalSteps > 0 ? Math.round((doneSteps / totalSteps) * 100) : 0;
 
-  const urgencyBadgeCls =
-    urgencyLevel === 'CRITICAL'
-      ? 'bg-rose-100 text-rose-700'
-      : urgencyLevel === 'HIGH'
-      ? 'bg-amber-100 text-amber-800'
-      : urgencyLevel === 'MEDIUM'
-      ? 'bg-blue-100 text-blue-700'
-      : urgencyLevel === 'LOW'
-      ? 'bg-teal-100 text-teal-700'
-      : 'bg-slate-100 text-slate-600';
+  const urgencyBadgeCls = URGENCY_THEME[urgencyLevel]?.badge || 'bg-slate-100 text-slate-700 ring-slate-200';
+  const verifiedCount = Number(health?.verifiedResourcesCount) || 15;
 
   const cards = [
     {
@@ -81,7 +74,7 @@ export default function TelemetryStrip({ reports = [], currentReport, health, ui
       icon: Radio,
       iconBg: health?.geminiConfigured ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600',
       label: uiLang === 'hi' ? 'AI व हेल्पलाइन सेतु' : 'AI & Helpline Bridge',
-      value: '15',
+      value: String(verifiedCount),
       unit: uiLang === 'hi' ? 'सत्यापित' : 'Verified Lines',
       sub: health?.geminiConfigured
         ? `${health?.model || 'gemini-2.5-flash'} • Online`
@@ -114,13 +107,13 @@ export default function TelemetryStrip({ reports = [], currentReport, health, ui
             }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <span className="truncate text-[11px] font-bold uppercase tracking-wider text-slate-600">
                 {card.label}
               </span>
               <div className={`relative flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ${card.iconBg}`}>
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-3.5 w-3.5" aria-hidden="true" />
                 {card.pulse && (
-                  <span className="absolute -right-0.5 -top-0.5 flex h-2 w-2">
+                  <span className="absolute -right-0.5 -top-0.5 flex h-2 w-2" aria-hidden="true">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                   </span>
@@ -132,9 +125,9 @@ export default function TelemetryStrip({ reports = [], currentReport, health, ui
               <span className="font-mono-tech text-xl font-extrabold tracking-tight text-slate-900 sm:text-2xl">
                 {card.value}
               </span>
-              <span className="text-[11px] font-semibold text-slate-400">{card.unit}</span>
+              <span className="text-[11px] font-semibold text-slate-600">{card.unit}</span>
               {card.badge && (
-                <span className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-extrabold ${card.badgeCls}`}>
+                <span className={`ml-auto rounded-full px-2 py-0.5 text-[10px] font-extrabold ring-1 ${card.badgeCls}`}>
                   {card.badge}
                 </span>
               )}
@@ -150,10 +143,10 @@ export default function TelemetryStrip({ reports = [], currentReport, health, ui
                     className="h-full rounded-full bg-gradient-to-r from-teal-500 to-emerald-500"
                   />
                 </div>
-                <p className="truncate text-[10px] font-medium text-slate-500">{card.sub}</p>
+                <p className="truncate text-[10px] font-medium text-slate-600">{card.sub}</p>
               </div>
             ) : (
-              <p className="mt-1.5 truncate text-[10px] font-medium text-slate-500 sm:text-[11px]">
+              <p className="mt-1.5 truncate text-[10px] font-medium text-slate-600 sm:text-[11px]">
                 {card.sub}
               </p>
             )}

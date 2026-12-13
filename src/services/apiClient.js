@@ -1,20 +1,22 @@
+import { createThumbnailDataUrl } from '../utils/imageOptimizer';
+
 const SESSION_KEY_STORAGE = 'sankatsetu_gemini_api_key';
 const WORKSPACE_ID_STORAGE = 'sankatsetu_workspace_id';
 
 export function getWorkspaceId() {
   try {
     let existing = localStorage.getItem(WORKSPACE_ID_STORAGE);
-    if (!existing || !/^[a-zA-Z0-9_-]{6,64}$/.test(existing)) {
+    if (!existing || !/^[a-zA-Z0-9_-]{12,64}$/.test(existing)) {
       const rand =
         typeof crypto !== 'undefined' && crypto.randomUUID
-          ? crypto.randomUUID().replace(/-/g, '').slice(0, 18)
-          : Math.random().toString(36).slice(2, 14) + Date.now().toString(36);
+          ? crypto.randomUUID().replace(/-/g, '').slice(0, 20)
+          : `${Math.random().toString(36).slice(2, 12)}${Date.now().toString(36)}`;
       existing = `ws_${rand}`;
       localStorage.setItem(WORKSPACE_ID_STORAGE, existing);
     }
     return existing;
   } catch {
-    return 'ws_ephemeral';
+    return `ws_${Date.now().toString(36)}_session`;
   }
 }
 
@@ -34,7 +36,7 @@ export function setStoredSessionApiKey(key) {
       sessionStorage.removeItem(SESSION_KEY_STORAGE);
     }
   } catch {
-    // ignore storage restriction
+    // SessionStorage unavailable under strict privacy mode
   }
 }
 
@@ -59,48 +61,26 @@ async function handleJson(res) {
   return data;
 }
 
-export async function createThumbnailDataUrl(file) {
-  if (!file || !file.type?.startsWith('image/')) return null;
-  return new Promise((resolve) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const maxSide = 420;
-        let { width, height } = img;
-        if (width > maxSide || height > maxSide) {
-          const s = maxSide / Math.max(width, height);
-          width = Math.round(width * s);
-          height = Math.round(height * s);
-        }
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          URL.revokeObjectURL(url);
-          return resolve(null);
-        }
-        ctx.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.68);
-        URL.revokeObjectURL(url);
-        resolve(dataUrl.length <= 85000 ? dataUrl : null);
-      } catch {
-        URL.revokeObjectURL(url);
-        resolve(null);
-      }
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve(null);
-    };
-    img.src = url;
-  });
-}
-
-export function getReportExportUrl(reportId, format = 'markdown') {
-  const ws = encodeURIComponent(getWorkspaceId());
-  return `/api/reports/${encodeURIComponent(reportId)}/export?format=${encodeURIComponent(format)}&workspaceId=${ws}`;
+export async function downloadReportFile(reportId, format = 'markdown') {
+  const url = `/api/reports/${encodeURIComponent(reportId)}/export?format=${encodeURIComponent(format)}`;
+  const res = await fetch(url, { headers: baseHeaders() });
+  if (!res.ok) {
+    const errBody = await res.json().catch(() => ({}));
+    throw new Error(errBody.error || `Export failed (${res.status})`);
+  }
+  const blob = await res.blob();
+  const ext = format === 'json' ? 'json' : format === 'txt' ? 'txt' : 'md';
+  const objUrl = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = objUrl;
+  anchor.download = `${reportId}.${ext}`;
+  try {
+    document.body.appendChild(anchor);
+    anchor.click();
+  } finally {
+    anchor.remove();
+    URL.revokeObjectURL(objUrl);
+  }
 }
 
 export async function fetchHealth() {
@@ -118,11 +98,11 @@ export async function fetchDemoPreview() {
   return handleJson(res);
 }
 
-export async function fetchResources(category = 'all', q = '') {
+export async function fetchResources(category = 'all', q = '', signal = undefined) {
   const params = new URLSearchParams();
   if (category) params.set('category', category);
   if (q) params.set('q', q);
-  const res = await fetch(`/api/resources?${params.toString()}`);
+  const res = await fetch(`/api/resources?${params.toString()}`, { signal });
   return handleJson(res);
 }
 
@@ -134,6 +114,22 @@ export async function fetchReports() {
 export async function fetchSharedReport(token) {
   const res = await fetch(`/api/shared/${encodeURIComponent(token)}`);
   return handleJson(res);
+}
+
+async function appendMultimodalForm(form, { images = [], audioBlob = null }) {
+  const thumbs = [];
+  for (const img of images) {
+    form.append('images', img.file, img.name || 'image.jpg');
+    const thumb = img.thumbDataUrl || (await createThumbnailDataUrl(img.file));
+    if (thumb) thumbs.push(thumb);
+  }
+  if (thumbs.length) {
+    form.append('evidenceThumbnails', JSON.stringify(thumbs));
+  }
+  if (audioBlob) {
+    const fileName = audioBlob.name || 'voice-note.webm';
+    form.append('audio', audioBlob.blob || audioBlob, fileName);
+  }
 }
 
 export async function analyzeReport({
@@ -151,19 +147,7 @@ export async function analyzeReport({
   if (sampleImageName) {
     form.append('sampleImageName', sampleImageName);
   }
-  const thumbs = [];
-  for (const img of images) {
-    form.append('images', img.file, img.name || 'image.jpg');
-    const thumb = img.thumbDataUrl || (await createThumbnailDataUrl(img.file));
-    if (thumb) thumbs.push(thumb);
-  }
-  if (thumbs.length) {
-    form.append('evidenceThumbnails', JSON.stringify(thumbs));
-  }
-  if (audioBlob) {
-    const fileName = audioBlob.name || 'voice-note.webm';
-    form.append('audio', audioBlob.blob || audioBlob, fileName);
-  }
+  await appendMultimodalForm(form, { images, audioBlob });
 
   const res = await fetch('/api/analyze', {
     method: 'POST',
@@ -181,18 +165,7 @@ export async function clarifyReport(
   form.append('text', text || '');
   if (locationHint) form.append('locationHint', locationHint);
   if (outputLanguage) form.append('outputLanguage', outputLanguage);
-  const thumbs = [];
-  for (const img of images) {
-    form.append('images', img.file, img.name || 'update.jpg');
-    const thumb = img.thumbDataUrl || (await createThumbnailDataUrl(img.file));
-    if (thumb) thumbs.push(thumb);
-  }
-  if (thumbs.length) {
-    form.append('evidenceThumbnails', JSON.stringify(thumbs));
-  }
-  if (audioBlob) {
-    form.append('audio', audioBlob.blob || audioBlob, audioBlob.name || 'followup.webm');
-  }
+  await appendMultimodalForm(form, { images, audioBlob });
 
   const res = await fetch(`/api/reports/${encodeURIComponent(id)}/clarify`, {
     method: 'POST',

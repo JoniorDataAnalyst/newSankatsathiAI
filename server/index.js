@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import { createApiRouter } from './routes/api.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -26,27 +27,103 @@ function getLanUrls(port = PORT) {
   return urls;
 }
 
+function isPrivateLanIpv4(host) {
+  if (/^192\.168\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  if (/^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)) return true;
+  const match172 = host.match(/^172\.(\d{1,3})\.\d{1,3}\.\d{1,3}$/);
+  if (match172) {
+    const second = Number(match172[1]);
+    return second >= 16 && second <= 31;
+  }
+  return false;
+}
+
+export function isAllowedCorsOrigin(origin) {
+  if (!origin) return true;
+  const extraOrigins = (process.env.ALLOWED_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean);
+  if (extraOrigins.includes(origin)) return true;
+
+  if (process.env.RENDER_EXTERNAL_URL) {
+    try {
+      if (new URL(process.env.RENDER_EXTERNAL_URL).origin === origin) {
+        return true;
+      }
+    } catch {
+      // ignore invalid env URL
+    }
+  }
+
+  try {
+    const parsed = new URL(origin);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1') return true;
+    if (isPrivateLanIpv4(host)) return true;
+  } catch {
+    return false;
+  }
+  return false;
+}
+
 export function createApp() {
   const app = express();
   app.set('trust proxy', 1);
-  app.disable('x-powered-by');
-  app.use(cors());
+
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+          fontSrc: ["'self'", 'https://fonts.gstatic.com'],
+          imgSrc: ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org'],
+          connectSrc: ["'self'", 'https://nominatim.openstreetmap.org', 'https://overpass-api.de'],
+          mediaSrc: ["'self'", 'blob:'],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+          frameAncestors: ["'self'"],
+        },
+      },
+      crossOriginEmbedderPolicy: false,
+      referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
+    })
+  );
+
   app.use((_req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader(
+      'Permissions-Policy',
+      'camera=(self), microphone=(self), geolocation=(self), payment=(), usb=(), interest-cohort=()'
+    );
     next();
   });
-  app.use(express.json({ limit: '2mb' }));
 
-  // Serve sample scenario images & PWA static assets
+  app.use(
+    cors({
+      origin(origin, callback) {
+        if (isAllowedCorsOrigin(origin)) {
+          return callback(null, true);
+        }
+        const err = new Error('Origin not allowed by CORS policy');
+        err.status = 403;
+        return callback(err);
+      },
+      methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
+      allowedHeaders: ['Content-Type', 'x-workspace-id', 'x-gemini-api-key'],
+    })
+  );
+
+  app.use(express.json({ limit: '256kb' }));
+
   app.use('/samples', express.static(path.join(PUBLIC_DIR, 'samples')));
   app.use(express.static(PUBLIC_DIR));
 
-  // API routes
   app.use('/api', createApiRouter(() => getLanUrls(PORT)));
 
-  // Serve built React SPA in production
   if (fs.existsSync(DIST_DIR)) {
     app.use(express.static(DIST_DIR));
     app.get(/^(?!\/api|\/samples).*/, (_req, res) => {
@@ -54,10 +131,15 @@ export function createApp() {
     });
   }
 
+  app.use((err, _req, res, _next) => {
+    const status = err.status || 500;
+    const message = status >= 500 ? 'Internal server error' : err.message;
+    res.status(status).json({ error: message });
+  });
+
   return app;
 }
 
-// Only start HTTP listener when executed directly (not when imported by tests)
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
   const app = createApp();

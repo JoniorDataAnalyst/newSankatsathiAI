@@ -1,13 +1,7 @@
 import React from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Trash2, ArrowUpRight, Clock, AlertTriangle, CheckCircle2, FileText, BarChart3 } from 'lucide-react';
-
-const URGENCY_STYLES = {
-  CRITICAL: 'bg-rose-100 text-rose-800 ring-rose-300',
-  HIGH: 'bg-amber-100 text-amber-800 ring-amber-300',
-  MEDIUM: 'bg-blue-100 text-blue-800 ring-blue-300',
-  LOW: 'bg-teal-100 text-teal-800 ring-teal-300',
-};
+import { URGENCY_THEME } from '../utils/urgencyTheme';
 
 export default function ReportsHistory({ reports, uiLang, onSelectReport, onDeleteReport }) {
   if (!reports.length) {
@@ -17,11 +11,11 @@ export default function ReportsHistory({ reports, uiLang, onSelectReport, onDele
         animate={{ opacity: 1, y: 0 }}
         className="mx-auto max-w-3xl rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center shadow-xs"
       >
-        <FileText className="mx-auto h-10 w-10 text-slate-300" />
-        <h2 className="mt-3 text-base font-bold text-slate-800">
+        <FileText className="mx-auto h-10 w-10 text-slate-400" aria-hidden="true" />
+        <h1 className="mt-3 text-base font-bold text-slate-800">
           {uiLang === 'hi' ? 'अभी कोई सहेजी गई रिपोर्ट नहीं है' : 'No Saved Crisis Reports Yet'}
-        </h2>
-        <p className="mt-1 text-sm text-slate-500">
+        </h1>
+        <p className="mt-1 text-sm text-slate-600">
           {uiLang === 'hi'
             ? 'रिपोर्ट और विश्लेषण टैब में कोई स्थिति सबमिट करने पर वह यहाँ दिखाई देगी।'
             : 'Analyze an emergency situation in the Triage Studio to generate and save structured reports.'}
@@ -39,7 +33,6 @@ export default function ReportsHistory({ reports, uiLang, onSelectReport, onDele
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      {/* Analytics Breakdown Card */}
       <motion.div
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
@@ -47,7 +40,7 @@ export default function ReportsHistory({ reports, uiLang, onSelectReport, onDele
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4 text-blue-600" />
+            <BarChart3 className="h-4 w-4 text-blue-600" aria-hidden="true" />
             <h1 className="text-base font-extrabold text-slate-900 sm:text-lg">
               {uiLang === 'hi' ? 'सहेजी गई स्थिति रिपोर्ट एवं विश्लेषण' : 'Saved Situation Reports & Incident Breakdown'}
             </h1>
@@ -101,31 +94,31 @@ export default function ReportsHistory({ reports, uiLang, onSelectReport, onDele
                     </span>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ring-1 ${
-                        URGENCY_STYLES[a.urgency_level] || URGENCY_STYLES.MEDIUM
+                        (URGENCY_THEME[a.urgency_level] || URGENCY_THEME.MEDIUM).badge
                       }`}
                     >
                       {a.urgency_level} • {a.urgency_score}/100
                     </span>
                     <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold uppercase text-slate-700">
                       {rep.status === 'resolved' ? (
-                        <CheckCircle2 className="h-3 w-3 text-emerald-600" />
+                        <CheckCircle2 className="h-3 w-3 text-emerald-600" aria-hidden="true" />
                       ) : (
-                        <AlertTriangle className="h-3 w-3 text-amber-600" />
+                        <AlertTriangle className="h-3 w-3 text-amber-600" aria-hidden="true" />
                       )}
                       {rep.status || 'active'}
                     </span>
                   </div>
 
-                  <h3 className="truncate text-sm font-bold text-slate-900">
+                  <h2 className="truncate text-sm font-bold text-slate-900">
                     {uiLang === 'hi' ? a.incident_title_hi || a.incident_title : a.incident_title}
-                  </h3>
+                  </h2>
                   <p className="line-clamp-2 text-xs text-slate-600">
                     {uiLang === 'hi' ? a.executive_summary_hi || a.executive_summary : a.executive_summary}
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-slate-500">
+                  <div className="flex flex-wrap items-center gap-4 pt-1 text-[11px] text-slate-600">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="h-3.5 w-3.5" />
+                      <Clock className="h-3.5 w-3.5" aria-hidden="true" />
                       {new Date(rep.createdAt).toLocaleString()}
                     </span>
                     <span>
@@ -141,16 +134,16 @@ export default function ReportsHistory({ reports, uiLang, onSelectReport, onDele
                     onClick={() => onSelectReport(rep)}
                     className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 sm:flex-none"
                   >
-                    Open <ArrowUpRight className="h-4 w-4" />
+                    Open <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                   </motion.button>
                   <motion.button
                     whileTap={{ scale: 0.94 }}
                     type="button"
                     onClick={() => onDeleteReport(rep.id)}
-                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-400 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600"
+                    className="flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-600 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700"
                     aria-label={`Delete report ${rep.id}`}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
                   </motion.button>
                 </div>
               </motion.div>

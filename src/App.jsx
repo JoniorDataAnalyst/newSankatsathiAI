@@ -1,14 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'motion/react';
-import { PhoneCall, FileEdit, ClipboardList, WifiOff } from 'lucide-react';
+import { PhoneCall, FileEdit, ClipboardList, WifiOff, AlertTriangle, X } from 'lucide-react';
 import Header from './components/Header';
 import TelemetryStrip from './components/TelemetryStrip';
 import DashboardOverview from './components/DashboardOverview';
 import IntakePanel from './components/IntakePanel';
 import SituationRoom from './components/SituationRoom';
-import ReportsHistory from './components/ReportsHistory';
-import ResourceDirectory from './components/ResourceDirectory';
-import SettingsModal from './components/SettingsModal';
 import {
   analyzeReport,
   clarifyReport,
@@ -21,13 +18,23 @@ import {
   removeReport,
 } from './services/apiClient';
 
+const ReportsHistory = lazy(() => import('./components/ReportsHistory'));
+const ResourceDirectory = lazy(() => import('./components/ResourceDirectory'));
+const SettingsModal = lazy(() => import('./components/SettingsModal'));
+
 export default function App() {
-  const [activeTab, setActiveTab] = useState('dashboard'); // 'dashboard' | 'triage' | 'history' | 'directory'
-  const [mobilePane, setMobilePane] = useState('intake'); // 'intake' | 'result'
-  const [uiLang, setUiLang] = useState('both'); // 'en' | 'hi' | 'both'
-  const [health, setHealth] = useState({ geminiConfigured: false, model: 'gemini-2.5-flash', urls: [] });
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [mobilePane, setMobilePane] = useState('intake');
+  const [uiLang, setUiLang] = useState('both');
+  const [health, setHealth] = useState({
+    geminiConfigured: false,
+    model: 'gemini-2.5-flash',
+    verifiedResourcesCount: 15,
+    urls: [],
+  });
   const [scenarios, setScenarios] = useState([]);
   const [preloadedScenario, setPreloadedScenario] = useState(null);
+  const [scenarioNonce, setScenarioNonce] = useState(0);
   const [reports, setReports] = useState([]);
   const [currentReport, setCurrentReport] = useState(null);
   const [sharedReadOnly, setSharedReadOnly] = useState(false);
@@ -47,16 +54,36 @@ export default function App() {
       setHealth(h);
       setScenarios(sc.scenarios || []);
       setReports(rep.reports || []);
-    } catch {
-      // Backend might be offline or restarting
+      setError('');
+    } catch (err) {
+      setError(err?.message || 'Unable to connect to SankatSetu AI backend.');
     }
   }, []);
 
   useEffect(() => {
-    loadHealthAndData();
-  }, [loadHealthAndData]);
+    let active = true;
+    Promise.all([fetchHealth(), fetchScenarios(), fetchReports()])
+      .then(([h, sc, rep]) => {
+        if (!active) return;
+        setHealth(h);
+        setScenarios(sc.scenarios || []);
+        setReports(rep.reports || []);
+        setError('');
+      })
+      .catch((err) => {
+        if (active) setError(err?.message || 'Unable to connect to SankatSetu AI backend.');
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  // Check for Responder Share Link (?share=TOKEN)
+  useEffect(() => {
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = uiLang === 'hi' ? 'hi' : 'en';
+    }
+  }, [uiLang]);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const shareToken = params.get('share');
@@ -70,10 +97,11 @@ export default function App() {
           setMobilePane('result');
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        setError(err?.message || 'Shared responder link could not be loaded.');
+      });
   }, []);
 
-  // Track browser online/offline state for disaster survival banner
   useEffect(() => {
     const onOnline = () => setIsOffline(false);
     const onOffline = () => setIsOffline(true);
@@ -84,6 +112,16 @@ export default function App() {
       window.removeEventListener('offline', onOffline);
     };
   }, []);
+
+  const selectTab = useCallback(
+    (nextTab) => {
+      if (activeTab === 'triage' && nextTab !== 'triage') {
+        setPreloadedScenario(null);
+      }
+      setActiveTab(nextTab);
+    },
+    [activeTab]
+  );
 
   async function handleAnalyze(payload) {
     setLoading(true);
@@ -124,21 +162,23 @@ export default function App() {
 
   async function handleToggleStep(reportId, stepId) {
     try {
+      setError('');
       const { report } = await patchReport(reportId, { toggleStepId: stepId });
       setCurrentReport(report);
       setReports((prev) => prev.map((r) => (r.id === report.id ? report : r)));
-    } catch {
-      // ignore transient error
+    } catch (err) {
+      setError(err?.message || 'Could not update checklist step.');
     }
   }
 
   async function handleStatusChange(reportId, status) {
     try {
+      setError('');
       const { report } = await patchReport(reportId, { status });
       setCurrentReport(report);
       setReports((prev) => prev.map((r) => (r.id === report.id ? report : r)));
-    } catch {
-      // ignore transient error
+    } catch (err) {
+      setError(err?.message || 'Could not update incident status.');
     }
   }
 
@@ -153,8 +193,10 @@ export default function App() {
       const { report } = await clarifyReport(reportId, payload);
       setCurrentReport(report);
       setReports((prev) => prev.map((r) => (r.id === report.id ? report : r)));
+      return true;
     } catch (err) {
       setError(err.message || 'Could not update report.');
+      return false;
     } finally {
       setClarifying(false);
     }
@@ -162,22 +204,30 @@ export default function App() {
 
   async function handleDeleteReport(id) {
     try {
+      setError('');
       await removeReport(id);
       setReports((prev) => prev.filter((r) => r.id !== id));
       if (currentReport?.id === id) {
         setCurrentReport(null);
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      setError(err?.message || 'Could not delete saved report.');
     }
   }
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="bg-command-grid min-h-screen overflow-x-hidden pb-16 sm:pb-10">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-xl focus:bg-slate-900 focus:px-4 focus:py-2 focus:text-xs focus:font-bold focus:text-white focus:shadow-lg"
+        >
+          Skip to main content
+        </a>
+
         <Header
           activeTab={activeTab}
-          setActiveTab={setActiveTab}
+          setActiveTab={selectTab}
           uiLang={uiLang}
           setUiLang={setUiLang}
           geminiConfigured={Boolean(health.geminiConfigured)}
@@ -185,17 +235,20 @@ export default function App() {
           onOpenSettings={() => setSettingsOpen(true)}
         />
 
-        {/* Offline Disaster Survival Mode Banner */}
         {isOffline && (
-          <div className="no-print border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950">
+          <div
+            role="status"
+            aria-live="polite"
+            className="no-print border-b border-amber-300 bg-amber-50 px-4 py-2.5 text-xs text-amber-950"
+          >
             <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-2 font-bold">
-                <WifiOff className="h-4 w-4 text-amber-700" />
+                <WifiOff className="h-4 w-4 text-amber-700" aria-hidden="true" />
                 Offline Mode: Drafts are auto-saved locally. Verified Helplines &amp; 112 Call remain available.
               </span>
               <button
                 type="button"
-                onClick={() => setActiveTab('directory')}
+                onClick={() => selectTab('directory')}
                 className="rounded-lg bg-slate-900 px-3 py-1 text-[11px] font-bold text-white"
               >
                 Open Offline Helplines
@@ -204,15 +257,38 @@ export default function App() {
           </div>
         )}
 
-        <main className="mx-auto min-w-0 max-w-7xl px-3 py-4 sm:px-6 sm:py-6">
-          {/* Executive Dashboard Telemetry Ribbon */}
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto min-w-0 max-w-7xl px-3 py-4 focus:outline-none sm:px-6 sm:py-6"
+        >
           <TelemetryStrip
             reports={reports}
             currentReport={currentReport}
             health={health}
             uiLang={uiLang}
-            onSelectActiveTab={setActiveTab}
+            onSelectActiveTab={selectTab}
           />
+
+          {error && (activeTab !== 'triage' || mobilePane === 'result') && (
+            <div
+              role="alert"
+              className="no-print mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-800 shadow-xs"
+            >
+              <span className="flex items-center gap-2">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
+                {error}
+              </span>
+              <button
+                type="button"
+                onClick={() => setError('')}
+                aria-label="Dismiss error notification"
+                className="rounded-lg p-1 text-rose-700 hover:bg-rose-100"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
 
           <AnimatePresence mode="wait">
             {activeTab === 'dashboard' && (
@@ -236,6 +312,7 @@ export default function App() {
                   onLaunchScenario={(sc) => {
                     setSharedReadOnly(false);
                     setPreloadedScenario(sc);
+                    setScenarioNonce((n) => n + 1);
                     setActiveTab('triage');
                     setMobilePane('intake');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -263,10 +340,15 @@ export default function App() {
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.22 }}
               >
-                {/* Mobile Sub-Pane Switcher */}
-                <div className="no-print mb-4 grid grid-cols-2 gap-2 rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-slate-200 lg:hidden">
+                <div
+                  role="tablist"
+                  aria-label="Triage mobile view switcher"
+                  className="no-print mb-4 grid grid-cols-2 gap-2 rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-slate-200 lg:hidden"
+                >
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={mobilePane === 'intake'}
                     onClick={() => setMobilePane('intake')}
                     className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition ${
                       mobilePane === 'intake'
@@ -274,11 +356,13 @@ export default function App() {
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    <FileEdit className="h-4 w-4" />
+                    <FileEdit className="h-4 w-4" aria-hidden="true" />
                     {uiLang === 'hi' ? '1. रिपोर्ट दर्ज करें' : '1. Report Input'}
                   </button>
                   <button
                     type="button"
+                    role="tab"
+                    aria-selected={mobilePane === 'result'}
                     onClick={() => setMobilePane('result')}
                     className={`flex min-h-[42px] items-center justify-center gap-1.5 rounded-lg text-xs font-bold transition ${
                       mobilePane === 'result'
@@ -286,10 +370,10 @@ export default function App() {
                         : 'text-slate-600 hover:bg-slate-100'
                     }`}
                   >
-                    <ClipboardList className="h-4 w-4" />
+                    <ClipboardList className="h-4 w-4" aria-hidden="true" />
                     {uiLang === 'hi' ? '2. कार्ययोजना और मदद' : '2. Action Plan'}
                     {(currentReport || loading) && (
-                      <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                      <span className="h-2 w-2 rounded-full bg-emerald-400" aria-hidden="true" />
                     )}
                   </button>
                 </div>
@@ -297,10 +381,10 @@ export default function App() {
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
                   <div className={`min-w-0 lg:col-span-5 ${mobilePane === 'intake' ? 'block' : 'hidden lg:block'}`}>
                     <IntakePanel
+                      key={`intake-${scenarioNonce}`}
                       uiLang={uiLang}
                       scenarios={scenarios}
                       preloadedScenario={preloadedScenario}
-                      onClearPreloaded={() => setPreloadedScenario(null)}
                       onAnalyze={handleAnalyze}
                       onLoadOfflineDemo={handleLoadOfflineDemo}
                       loading={loading}
@@ -335,17 +419,23 @@ export default function App() {
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.22 }}
               >
-                <ReportsHistory
-                  reports={reports}
-                  uiLang={uiLang}
-                  onSelectReport={(rep) => {
-                    setSharedReadOnly(false);
-                    setCurrentReport(rep);
-                    setActiveTab('triage');
-                    setMobilePane('result');
-                  }}
-                  onDeleteReport={handleDeleteReport}
-                />
+                <Suspense
+                  fallback={
+                    <div className="h-48 animate-pulse rounded-2xl border border-slate-200 bg-white" aria-busy="true" />
+                  }
+                >
+                  <ReportsHistory
+                    reports={reports}
+                    uiLang={uiLang}
+                    onSelectReport={(rep) => {
+                      setSharedReadOnly(false);
+                      setCurrentReport(rep);
+                      setActiveTab('triage');
+                      setMobilePane('result');
+                    }}
+                    onDeleteReport={handleDeleteReport}
+                  />
+                </Suspense>
               </motion.div>
             )}
 
@@ -357,30 +447,34 @@ export default function App() {
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.22 }}
               >
-                <ResourceDirectory uiLang={uiLang} />
+                <Suspense
+                  fallback={
+                    <div className="h-48 animate-pulse rounded-2xl border border-slate-200 bg-white" aria-busy="true" />
+                  }
+                >
+                  <ResourceDirectory uiLang={uiLang} />
+                </Suspense>
               </motion.div>
             )}
           </AnimatePresence>
         </main>
 
-        {/* Mobile Emergency Quick Call Bar */}
         <div className="no-print fixed bottom-0 left-0 right-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-2 backdrop-blur sm:hidden">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-[11px] font-semibold text-slate-600">
+            <span className="text-[11px] font-semibold text-slate-700">
               {uiLang === 'hi' ? 'तत्काल जीवन संकट?' : 'Immediate life danger?'}
             </span>
             <a
               href="tel:112"
               className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-1.5 text-xs font-extrabold text-white shadow-sm"
             >
-              <PhoneCall className="h-3.5 w-3.5" />
+              <PhoneCall className="h-3.5 w-3.5" aria-hidden="true" />
               Call 112 SOS
             </a>
           </div>
         </div>
 
-        {/* Desktop Disclaimer Footer */}
-        <footer className="no-print mx-auto mt-6 hidden max-w-7xl px-6 text-center text-[11px] text-slate-500 sm:block">
+        <footer className="no-print mx-auto mt-6 hidden max-w-7xl px-6 text-center text-[11px] text-slate-600 sm:block">
           SankatSetu AI separates observed/reported facts from unverified AI inferences, resolves real OpenStreetMap facilities, and provides only verified national emergency helplines. In life-threatening emergencies, always call{' '}
           <a href="tel:112" className="font-bold text-rose-700 underline">
             112
@@ -388,12 +482,16 @@ export default function App() {
           (India) or your local emergency number directly.
         </footer>
 
-        <SettingsModal
-          isOpen={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          health={health}
-          onKeyUpdated={loadHealthAndData}
-        />
+        <Suspense fallback={null}>
+          {settingsOpen && (
+            <SettingsModal
+              isOpen={settingsOpen}
+              onClose={() => setSettingsOpen(false)}
+              health={health}
+              onKeyUpdated={loadHealthAndData}
+            />
+          )}
+        </Suspense>
       </div>
     </MotionConfig>
   );
